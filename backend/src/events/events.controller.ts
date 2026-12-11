@@ -18,10 +18,15 @@ import { SearchEventsDto } from './dto/search-events.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
 import { Public } from '../common/decorators/public.decorator.js';
+import { CurrentUser, CurrentUserData } from '../common/decorators/current-user.decorator.js';
+import { BookingsService } from '../bookings/bookings.service.js';
 
 @Controller('events')
 export class EventsController {
-  constructor(private readonly eventsService: EventsService) {}
+  constructor(
+    private readonly eventsService: EventsService,
+    private readonly bookingsService: BookingsService,
+  ) {}
 
   @Post()
   @Roles(UserRole.ADMIN)
@@ -68,5 +73,17 @@ export class EventsController {
   @HttpCode(HttpStatus.OK)
   addSeats(@Param('id') id: string, @Body() addSeatsDto: AddSeatsDto) {
     return this.eventsService.addSeats(id, addSeatsDto);
+  }
+
+  // PDF-compliant route: POST /api/events/:id/book
+  // Delegates to bookings service while maintaining RESTful architecture
+  @Post(':id/book')
+  @HttpCode(HttpStatus.CREATED)
+  bookEvent(
+    @Param('id') id: string,
+    @Body() body: { tickets: number },
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.bookingsService.create(id, user.userId, body);
   }
 }
