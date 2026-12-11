@@ -18,7 +18,8 @@ import { SearchEventsDto } from './dto/search-events.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
 import { Public } from '../common/decorators/public.decorator.js';
-import { CurrentUser, CurrentUserData } from '../common/decorators/current-user.decorator.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import type { CurrentUserData } from '../common/decorators/current-user.decorator.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 
 @Controller('events')

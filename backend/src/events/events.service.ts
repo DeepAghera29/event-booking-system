@@ -126,12 +126,14 @@ export class EventsService {
     }
 
     if (dateFrom || dateTo) {
-      where.AND.push({
-        dateTime: {
-          ...(dateFrom && { gte: new Date(dateFrom) }),
-          ...(dateTo && { lte: new Date(dateTo) }),
-        },
-      });
+      if (Array.isArray(where.AND)) {
+        where.AND.push({
+          dateTime: {
+            ...(dateFrom && { gte: new Date(dateFrom) }),
+            ...(dateTo && { lte: new Date(dateTo) }),
+          },
+        });
+      }
     }
 
     if (priceMin !== undefined || priceMax !== undefined) {

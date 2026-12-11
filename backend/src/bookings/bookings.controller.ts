@@ -9,7 +9,8 @@ import {
 } from '@nestjs/common';
 import { BookingsService } from './bookings.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
-import { CurrentUser, CurrentUserData } from '../common/decorators/current-user.decorator.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import type { CurrentUserData } from '../common/decorators/current-user.decorator.js';
 
 @Controller('bookings')
 export class BookingsController {
