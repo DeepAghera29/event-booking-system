@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { eventsAPI } from '../api';
+import type { Event } from '../types';
 import Layout from '../components/layout/Layout';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -9,22 +10,137 @@ import Loading from '../components/ui/Loading';
 import Badge from '../components/ui/Badge';
 import { formatDateTime, formatCurrency, getCategoryColor } from '../utils/formatters';
 
+interface EventFormState {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: Event['category'];
+  dateTime: string;
+  ticketPrice: string;
+  seatsAvailable: string;
+}
+
+const emptyForm: EventFormState = {
+  eventCode: '',
+  name: '',
+  venue: '',
+  category: 'CONCERT',
+  dateTime: '',
+  ticketPrice: '',
+  seatsAvailable: '',
+};
+
+function toDateTimeLocal(iso: string): string {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate(),
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function toPayload(form: EventFormState) {
+  return {
+    eventCode: form.eventCode,
+    name: form.name,
+    venue: form.venue,
+    category: form.category,
+    dateTime: new Date(form.dateTime).toISOString(),
+    ticketPrice: parseFloat(form.ticketPrice),
+    seatsAvailable: parseInt(form.seatsAvailable, 10),
+  };
+}
+
+interface EventFormFieldsProps {
+  value: EventFormState;
+  onChange: (value: EventFormState) => void;
+}
+
+function EventFormFields({ value, onChange }: EventFormFieldsProps) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <Input
+        label="Event Code"
+        required
+        value={value.eventCode}
+        onChange={(e) => onChange({ ...value, eventCode: e.target.value })}
+        placeholder="e.g., EVT001"
+      />
+      <Input
+        label="Event Name"
+        required
+        value={value.name}
+        onChange={(e) => onChange({ ...value, name: e.target.value })}
+        placeholder="e.g., Rock Concert 2026"
+      />
+      <Input
+        label="Venue"
+        required
+        value={value.venue}
+        onChange={(e) => onChange({ ...value, venue: e.target.value })}
+        placeholder="e.g., Madison Square Garden"
+      />
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Category
+        </label>
+        <select
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+          value={value.category}
+          onChange={(e) =>
+            onChange({
+              ...value,
+              category: e.target.value as Event['category'],
+            })
+          }
+          required
+        >
+          <option value="CONCERT">Concert</option>
+          <option value="CONFERENCE">Conference</option>
+          <option value="SPORTS">Sports</option>
+          <option value="THEATRE">Theatre</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </div>
+      <Input
+        label="Date & Time"
+        type="datetime-local"
+        required
+        value={value.dateTime}
+        onChange={(e) => onChange({ ...value, dateTime: e.target.value })}
+      />
+      <Input
+        label="Ticket Price (₹)"
+        type="number"
+        min="0"
+        step="0.01"
+        required
+        value={value.ticketPrice}
+        onChange={(e) => onChange({ ...value, ticketPrice: e.target.value })}
+        placeholder="e.g., 1500"
+      />
+      <Input
+        label="Seats Available"
+        type="number"
+        min="0"
+        required
+        value={value.seatsAvailable}
+        onChange={(e) => onChange({ ...value, seatsAvailable: e.target.value })}
+        placeholder="e.g., 100"
+      />
+    </div>
+  );
+}
+
 export default function Admin() {
   const queryClient = useQueryClient();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showAddSeatsModal, setShowAddSeatsModal] = useState<string | null>(null);
   const [seatsToAdd, setSeatsToAdd] = useState(50);
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
 
   // Form state
-  const [formData, setFormData] = useState({
-    eventCode: '',
-    name: '',
-    venue: '',
-    category: 'CONCERT',
-    dateTime: '',
-    ticketPrice: '',
-    seatsAvailable: '',
-  });
+  const [formData, setFormData] = useState<EventFormState>(emptyForm);
+  const [editData, setEditData] = useState<EventFormState>(emptyForm);
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-events'],
@@ -32,28 +148,31 @@ export default function Admin() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () => eventsAPI.create({
-      ...formData,
-      ticketPrice: parseFloat(formData.ticketPrice),
-      seatsAvailable: parseInt(formData.seatsAvailable),
-    }),
+    mutationFn: () => eventsAPI.create(toPayload(formData)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-events'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
       alert('Event created successfully!');
       setShowCreateForm(false);
-      setFormData({
-        eventCode: '',
-        name: '',
-        venue: '',
-        category: 'CONCERT',
-        dateTime: '',
-        ticketPrice: '',
-        seatsAvailable: '',
-      });
+      setFormData(emptyForm);
     },
     onError: (error: any) => {
       alert(error.response?.data?.message || 'Failed to create event');
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: ReturnType<typeof toPayload> }) =>
+      eventsAPI.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-events'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['event'] });
+      alert('Event updated successfully!');
+      setEditingEvent(null);
+    },
+    onError: (error: any) => {
+      alert(error.response?.data?.message || 'Failed to update event');
     },
   });
 
@@ -87,6 +206,28 @@ export default function Admin() {
     createMutation.mutate();
   };
 
+  const handleEdit = (event: Event) => {
+    setEditingEvent(event);
+    setEditData({
+      eventCode: event.eventCode,
+      name: event.name,
+      venue: event.venue,
+      category: event.category,
+      dateTime: toDateTimeLocal(event.dateTime),
+      ticketPrice: String(event.ticketPrice),
+      seatsAvailable: String(event.seatsAvailable),
+    });
+  };
+
+  const handleUpdate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEvent) return;
+    updateMutation.mutate({
+      id: editingEvent.id,
+      data: toPayload(editData),
+    });
+  };
+
   const handleDelete = (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
       deleteMutation.mutate(id);
@@ -115,72 +256,7 @@ export default function Admin() {
           <Card className="p-6 mb-8">
             <h2 className="text-xl font-semibold text-gray-900 mb-6">Create New Event</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="Event Code"
-                  required
-                  value={formData.eventCode}
-                  onChange={(e) => setFormData({ ...formData, eventCode: e.target.value })}
-                  placeholder="e.g., EVT001"
-                />
-                <Input
-                  label="Event Name"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g., Rock Concert 2026"
-                />
-                <Input
-                  label="Venue"
-                  required
-                  value={formData.venue}
-                  onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
-                  placeholder="e.g., Madison Square Garden"
-                />
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Category
-                  </label>
-                  <select
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    required
-                  >
-                    <option value="CONCERT">Concert</option>
-                    <option value="CONFERENCE">Conference</option>
-                    <option value="SPORTS">Sports</option>
-                    <option value="THEATRE">Theatre</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                </div>
-                <Input
-                  label="Date & Time"
-                  type="datetime-local"
-                  required
-                  value={formData.dateTime}
-                  onChange={(e) => setFormData({ ...formData, dateTime: e.target.value })}
-                />
-                <Input
-                  label="Ticket Price (₹)"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  value={formData.ticketPrice}
-                  onChange={(e) => setFormData({ ...formData, ticketPrice: e.target.value })}
-                  placeholder="e.g., 1500"
-                />
-                <Input
-                  label="Seats Available"
-                  type="number"
-                  min="1"
-                  required
-                  value={formData.seatsAvailable}
-                  onChange={(e) => setFormData({ ...formData, seatsAvailable: e.target.value })}
-                  placeholder="e.g., 100"
-                />
-              </div>
+              <EventFormFields value={formData} onChange={setFormData} />
               <Button type="submit" isLoading={createMutation.isPending} className="w-full">
                 {createMutation.isPending ? 'Creating...' : 'Create Event'}
               </Button>
@@ -212,6 +288,13 @@ export default function Admin() {
                 <div className="flex flex-col gap-2">
                   <Button
                     size="sm"
+                    variant="secondary"
+                    onClick={() => handleEdit(event)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
                     onClick={() => setShowAddSeatsModal(event.id)}
                   >
                     Add Seats
@@ -226,6 +309,28 @@ export default function Admin() {
                   </Button>
                 </div>
               </div>
+
+              {/* Edit Event Form */}
+              {editingEvent?.id === event.id && (
+                <div className="mt-4 p-4 bg-primary-50 rounded-lg">
+                  <h4 className="font-medium text-gray-900 mb-3">Update Event</h4>
+                  <form onSubmit={handleUpdate} className="space-y-4">
+                    <EventFormFields value={editData} onChange={setEditData} />
+                    <div className="flex gap-3">
+                      <Button type="submit" isLoading={updateMutation.isPending}>
+                        {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setEditingEvent(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              )}
 
               {/* Add Seats Modal */}
               {showAddSeatsModal === event.id && (

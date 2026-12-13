@@ -12,14 +12,45 @@ export default function Events() {
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [category, setCategory] = useState('');
+  const [venue, setVenue] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [priceMin, setPriceMin] = useState('');
+  const [priceMax, setPriceMax] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+
+  const hasFilters = Boolean(
+    searchTerm ||
+      category ||
+      venue ||
+      dateFrom ||
+      dateTo ||
+      priceMin ||
+      priceMax,
+  );
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['events', page, searchTerm, category],
+    queryKey: [
+      'events',
+      page,
+      searchTerm,
+      category,
+      venue,
+      dateFrom,
+      dateTo,
+      priceMin,
+      priceMax,
+    ],
     queryFn: () => {
-      if (searchTerm || category) {
+      if (hasFilters) {
         return eventsAPI.search({
           name: searchTerm || undefined,
           category: category || undefined,
+          venue: venue || undefined,
+          dateFrom: dateFrom ? `${dateFrom}T00:00:00` : undefined,
+          dateTo: dateTo ? `${dateTo}T23:59:59` : undefined,
+          priceMin: priceMin ? Number(priceMin) : undefined,
+          priceMax: priceMax ? Number(priceMax) : undefined,
           page,
           limit: 12,
         });
@@ -32,6 +63,17 @@ export default function Events() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    setPage(1);
+  };
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setCategory('');
+    setVenue('');
+    setDateFrom('');
+    setDateTo('');
+    setPriceMin('');
+    setPriceMax('');
     setPage(1);
   };
 
@@ -50,7 +92,7 @@ export default function Events() {
             </h2>
             <p className="text-red-700 mb-6">
               {isNetworkError 
-                ? 'Please make sure the backend server is running on http://localhost:3000'
+                ? 'Unable to reach the API server. Please check your connection and try again.'
                 : 'An error occurred while loading events. Please try again.'}
             </p>
             <Button onClick={() => refetch()}>Retry Connection</Button>
@@ -114,21 +156,79 @@ export default function Events() {
             </select>
 
             <Button type="submit">Search</Button>
-            
-            {(searchTerm || category) && (
+
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowFilters((value) => !value)}
+            >
+              {showFilters ? 'Hide Filters' : 'More Filters'}
+            </Button>
+
+            {hasFilters && (
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => {
-                  setSearchTerm('');
-                  setCategory('');
-                  setPage(1);
-                }}
+                onClick={clearFilters}
               >
                 Clear
               </Button>
             )}
           </form>
+
+          {showFilters && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4 pt-4 border-t border-gray-200">
+              <Input
+                type="text"
+                placeholder="Venue"
+                value={venue}
+                onChange={(e) => {
+                  setVenue(e.target.value);
+                  setPage(1);
+                }}
+              />
+              <Input
+                type="date"
+                label="From date"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setPage(1);
+                }}
+              />
+              <Input
+                type="date"
+                label="To date"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setPage(1);
+                }}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  type="number"
+                  min="0"
+                  placeholder="Min ₹"
+                  value={priceMin}
+                  onChange={(e) => {
+                    setPriceMin(e.target.value);
+                    setPage(1);
+                  }}
+                />
+                <Input
+                  type="number"
+                  min="0"
+                  placeholder="Max ₹"
+                  value={priceMax}
+                  onChange={(e) => {
+                    setPriceMax(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Events Grid */}

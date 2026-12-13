@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
+import { API_URL } from '../lib/axios';
 
 interface Event {
   id: string;
@@ -49,7 +50,7 @@ const Recommendations: React.FC = () => {
         return;
       }
 
-      const response = await fetch('http://localhost:3000/api/events/recommendations', {
+      const response = await fetch(`${API_URL}/events/recommendations`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },

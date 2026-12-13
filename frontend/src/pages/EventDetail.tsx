@@ -15,12 +15,11 @@ export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated, isAdmin } = useAuthStore();
+  const { isAuthenticated } = useAuthStore();
   const [tickets, setTickets] = useState(1);
   const [showBookingForm, setShowBookingForm] = useState(false);
 
-  // Admin users can only book max 2 tickets
-  const maxTicketsAllowed = isAdmin ? 2 : 1000;
+  const maxTicketsAllowed = 1000;
 
   const { data: event, isLoading } = useQuery({
     queryKey: ['event', id],
@@ -48,7 +47,6 @@ export default function EventDetail() {
   const eventData = event.data;
   const isPast = isEventPast(eventData.dateTime);
   const isSoldOut = eventData.seatsAvailable === 0;
-  const canBook = !isPast && !isSoldOut && isAuthenticated;
   const totalPrice = eventData.ticketPrice * tickets;
 
   const handleBooking = () => {
@@ -62,11 +60,7 @@ export default function EventDetail() {
   const confirmBooking = () => {
     const maxAllowed = Math.min(eventData.seatsAvailable, maxTicketsAllowed);
     if (tickets < 1 || tickets > maxAllowed) {
-      if (isAdmin && maxTicketsAllowed === 2) {
-        alert(`Admin users can book a maximum of 2 tickets per event`);
-      } else {
-        alert(`Please enter a valid number of tickets (1-${maxAllowed})`);
-      }
+      alert(`Please enter a valid number of tickets (1-${maxAllowed})`);
       return;
     }
     bookMutation.mutate();
@@ -138,12 +132,18 @@ export default function EventDetail() {
           {isPast ? (
             <div className="bg-gray-100 rounded-lg p-4 sm:p-6 text-center">
               <Badge variant="danger" className="mb-2">Event Ended</Badge>
-              <p className="text-gray-600 text-sm sm:text-base">This event has already taken place</p>
+              <p className="text-gray-600 text-sm sm:text-base mb-4">This event has already taken place</p>
+              <Button disabled className="w-full text-base sm:text-lg py-3 sm:py-4" size="lg">
+                Book Tickets
+              </Button>
             </div>
           ) : isSoldOut ? (
             <div className="bg-yellow-50 rounded-lg p-4 sm:p-6 text-center">
               <Badge variant="warning" className="mb-2">Sold Out</Badge>
-              <p className="text-gray-600 text-sm sm:text-base">All tickets for this event have been sold</p>
+              <p className="text-gray-600 text-sm sm:text-base mb-4">All tickets for this event have been sold</p>
+              <Button disabled className="w-full text-base sm:text-lg py-3 sm:py-4" size="lg">
+                Book Tickets
+              </Button>
             </div>
           ) : !showBookingForm ? (
             <Button
@@ -159,13 +159,6 @@ export default function EventDetail() {
                 Complete Your Booking
               </h3>
               
-              {isAdmin && (
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
-                  <p className="text-xs sm:text-sm text-yellow-800">
-                    ⚠️ Admin users can book a maximum of 2 tickets per event
-                  </p>
-                </div>
-              )}
               
               <div className="space-y-4">
                 <Input

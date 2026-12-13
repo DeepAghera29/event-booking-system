@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart, Bar, PieChart, Pie, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 import Layout from '../components/layout/Layout';
+import { API_URL } from '../lib/axios';
 
 interface AnalyticsData {
   totalBookings: number;
@@ -42,7 +43,7 @@ const Analytics: React.FC = () => {
         return;
       }
 
-      const response = await fetch('http://localhost:3000/api/events/analytics', {
+      const response = await fetch(`${API_URL}/events/analytics`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
