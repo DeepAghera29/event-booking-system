@@ -2,6 +2,21 @@
 
 A full-stack event ticket booking platform built with modern web technologies, following Test-Driven Development (TDD) principles and clean architecture patterns.
 
+## 🌐 Live Deployment
+
+- **Frontend**: https://event-booking-system-beta-peach.vercel.app
+- **Backend API**: https://event-booking-system-yno4.onrender.com/api
+- **API Documentation**: https://event-booking-system-yno4.onrender.com/api-docs
+
+> **Note**: Backend is deployed on Render's free tier and may take 30-60 seconds to wake up on first request after inactivity.
+
+### Quick Test
+1. Visit the [live frontend](https://event-booking-system-beta-peach.vercel.app)
+2. Register a new account
+3. Browse events and make a booking
+4. View your QR code
+5. Check the Analytics and Recommendations pages
+
 ## 🏗️ Architecture
 
 This project demonstrates professional software engineering practices:
