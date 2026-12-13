@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.0.0",
+  "dataModelVersion": 1,
+  "id": "sess_c37e2496-0c0e-49c3-8ae8-a67d0ae0dfc4",
+  "title": "Complete Event Booking System",
+  "agentMode": "vibe",
+  "workspacePaths": [
+    "c:\\Users\\deepa\\OneDrive\\Desktop\\Incubyte"
+  ],
+  "rootPaths": [
+    "c:\\Users\\deepa\\OneDrive\\Desktop\\Incubyte"
+  ],
+  "createdAt": "2026-12-11T05:54:05.019Z",
+  "lastModifiedAt": "2026-12-13T07:15:55.547Z",
+  "modelId": "claude-sonnet-4.5",
+  "autopilot": false,
+  "workflowLaunch": "when-asked",
+  "contextSnapshotModelDisplay": {
+    "modelId": "claude-sonnet-4.5",
+    "display": "Claude Sonnet 4.5"
+  },
+  "semanticReviewEnabled": true,
+  "disableAutoCompaction": false,
+  "ftaEnabled": false,
+  "workflowsEnabled": false,
+  "specPlanEnabled": false,
+  "specWorkflow": "quick",
+  "specSkipClarificationEnabled": true,
+  "memoryConfig": {
+    "mode": "disabled",
+    "reflection": false
+  },
+  "memoryConfigSource": "explicit",
+  "description": "Finalizing PostgreSQL setup, writing TDD tests, deploying, and completing documentation to meet December 13 deadline.",
+  "status": "idle",
+  "_meta": {
+    "kiro": {
+      "policyPreset": [
+        "edit-workspace"
+      ],
+      "shellType": "powershell",
+      "settings": {
+        "workflows": {
+          "enabled": false
+        },
+        "goal": {
+          "enabled": false
+        },
+        "memory": {
+          "mode": "disabled",
+          "reflection": false
+        }
+      }
+    }
+  }
+}
