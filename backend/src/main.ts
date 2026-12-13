@@ -16,10 +16,15 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
 
   // CORS configuration
+  // Add your frontend URL to CORS
   app.enableCors({
-    origin: configService.get('CORS_ORIGIN') || 'http://localhost:5173',
+    origin: [
+      'http://localhost:5173',
+      'https://event-booking-system-beta-peach.vercel.app/' // Add your Vercel URL here
+    ],
     credentials: true,
   });
+
 
   // Global validation pipe
   app.useGlobalPipes(
