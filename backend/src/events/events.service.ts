@@ -193,6 +193,20 @@ export class EventsService {
       throw new ResourceNotFoundException('Event', id);
     }
 
+    // An event code must stay unique across the whole catalogue, including
+    // when it is changed through an update.
+    if (updateEventDto.eventCode && updateEventDto.eventCode !== event.eventCode) {
+      const eventWithSameCode = await this.prisma.event.findUnique({
+        where: { eventCode: updateEventDto.eventCode },
+      });
+
+      if (eventWithSameCode) {
+        throw new ConflictException(
+          `Event with code '${updateEventDto.eventCode}' already exists`,
+        );
+      }
+    }
+
     // If updating dateTime, validate it's in the future
     if (updateEventDto.dateTime) {
       const newDate = new Date(updateEventDto.dateTime);
@@ -201,16 +215,30 @@ export class EventsService {
       }
     }
 
-    // Update event
-    return this.prisma.event.update({
-      where: { id },
-      data: {
-        ...updateEventDto,
-        ...(updateEventDto.dateTime && {
-          dateTime: new Date(updateEventDto.dateTime),
-        }),
-      },
-    });
+    try {
+      // Update event
+      return await this.prisma.event.update({
+        where: { id },
+        data: {
+          ...updateEventDto,
+          ...(updateEventDto.dateTime && {
+            dateTime: new Date(updateEventDto.dateTime),
+          }),
+        },
+      });
+    } catch (error) {
+      // Handles the race where another request inserts the same code between
+      // the check above and this write.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          `Event with code '${updateEventDto.eventCode}' already exists`,
+        );
+      }
+      throw error;
+    }
   }
 
   async remove(id: string) {

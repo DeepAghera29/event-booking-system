@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Patch,
+  Put,
   Param,
   Delete,
   Query,
@@ -67,9 +68,17 @@ export class EventsController {
     return this.eventsService.findOne(id);
   }
 
-  @Patch(':id')
+  // The assessment specifies PUT for event updates. PATCH remains as an
+  // alias so existing clients keep working.
+  @Put(':id')
   @Roles(UserRole.ADMIN)
   update(@Param('id') id: string, @Body() updateEventDto: UpdateEventDto) {
+    return this.eventsService.update(id, updateEventDto);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.ADMIN)
+  patch(@Param('id') id: string, @Body() updateEventDto: UpdateEventDto) {
     return this.eventsService.update(id, updateEventDto);
   }
 

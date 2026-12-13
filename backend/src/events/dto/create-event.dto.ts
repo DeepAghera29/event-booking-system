@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsDateString,
   IsNumber,
+  IsInt,
   IsPositive,
   Min,
   MaxLength,
@@ -50,7 +51,7 @@ export class CreateEventDto {
   @IsPositive({ message: 'Ticket price must be positive' })
   ticketPrice: number;
 
-  @IsNumber({}, { message: 'Seats available must be a number' })
+  @IsInt({ message: 'Seats available must be a whole number' })
   @Min(1, { message: 'At least 1 seat is required' })
   seatsAvailable: number;
 }

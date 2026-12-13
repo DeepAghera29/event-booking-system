@@ -5,6 +5,24 @@ import * as request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
+const TEST_EMAILS = ['testuser@example.com', 'admin@example.com'];
+const TEST_EVENT_CODES = [
+  'CONCERT2026',
+  'CONCERT2027',
+  'CONCERT2028',
+  'PAST001',
+];
+
+// These tests write to and delete rows from the configured database. Require
+// an explicit opt-in so `npm run test:e2e` can never wipe a production DB by
+// accident. Point DATABASE_URL at a disposable test database first.
+if (process.env.E2E_ALLOW_DB_WRITES !== 'true') {
+  throw new Error(
+    'Refusing to run E2E tests against the configured database. ' +
+      'Use a dedicated test database and set E2E_ALLOW_DB_WRITES=true.',
+  );
+}
+
 describe('Event Booking System E2E Tests', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -32,28 +50,28 @@ describe('Event Booking System E2E Tests', () => {
 
     prisma = app.get<PrismaService>(PrismaService);
 
-    // Clean up test data
-    await prisma.booking.deleteMany({});
-    await prisma.event.deleteMany({});
+    // Clean up only rows created by this suite, never the whole database.
+    await prisma.booking.deleteMany({
+      where: { user: { email: { in: TEST_EMAILS } } },
+    });
+    await prisma.event.deleteMany({
+      where: { eventCode: { in: TEST_EVENT_CODES } },
+    });
     await prisma.user.deleteMany({
-      where: {
-        email: {
-          in: ['testuser@example.com', 'admin@example.com'],
-        },
-      },
+      where: { email: { in: TEST_EMAILS } },
     });
   });
 
   afterAll(async () => {
-    // Clean up test data
-    await prisma.booking.deleteMany({});
-    await prisma.event.deleteMany({});
+    // Clean up only rows created by this suite, never the whole database.
+    await prisma.booking.deleteMany({
+      where: { user: { email: { in: TEST_EMAILS } } },
+    });
+    await prisma.event.deleteMany({
+      where: { eventCode: { in: TEST_EVENT_CODES } },
+    });
     await prisma.user.deleteMany({
-      where: {
-        email: {
-          in: ['testuser@example.com', 'admin@example.com'],
-        },
-      },
+      where: { email: { in: TEST_EMAILS } },
     });
 
     await prisma.$disconnect();
@@ -233,9 +251,9 @@ describe('Event Booking System E2E Tests', () => {
       expect(response.body.data[0].name).toContain('Rock');
     });
 
-    it('should update event as admin', async () => {
+    it('should update event as admin with PUT', async () => {
       const response = await request(app.getHttpServer())
-        .patch(`/api/events/${eventId}`)
+        .put(`/api/events/${eventId}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           ticketPrice: 109.99,
@@ -243,6 +261,44 @@ describe('Event Booking System E2E Tests', () => {
         .expect(200);
 
       expect(response.body.ticketPrice).toBe('109.99');
+    });
+
+    it('should keep PATCH as a backwards-compatible alias', async () => {
+      const response = await request(app.getHttpServer())
+        .patch(`/api/events/${eventId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          ticketPrice: 119.99,
+        })
+        .expect(200);
+
+      expect(response.body.ticketPrice).toBe('119.99');
+    });
+
+    it('should reject updating an event to an existing code', async () => {
+      const futureDate = new Date(Date.now() + 7 * 86400000);
+
+      await request(app.getHttpServer())
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          eventCode: 'CONCERT2027',
+          name: 'Second Concert',
+          venue: 'Test Venue',
+          category: 'CONCERT',
+          dateTime: futureDate.toISOString(),
+          ticketPrice: 50.0,
+          seatsAvailable: 50,
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .put(`/api/events/${eventId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          eventCode: 'CONCERT2027',
+        })
+        .expect(409);
     });
 
     it('should add seats to event as admin', async () => {
@@ -271,7 +327,7 @@ describe('Event Booking System E2E Tests', () => {
       expect(response.body).toHaveProperty('id');
       expect(response.body.tickets).toBe(2);
       expect(response.body.status).toBe('CONFIRMED');
-      expect(response.body.totalPrice).toBe('219.98'); // 2 * 109.99
+      expect(response.body.totalPrice).toBe('239.98'); // 2 * 119.99
 
       bookingId = response.body.id;
     });

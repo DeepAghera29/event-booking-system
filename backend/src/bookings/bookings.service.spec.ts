@@ -23,10 +23,12 @@ describe('BookingsService', () => {
         findUnique: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
       },
       event: {
         findUnique: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
       },
     } as any;
 
@@ -75,11 +77,11 @@ describe('BookingsService', () => {
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           user: {
-            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+            findUnique: vi.fn().mockResolvedValue({ id: userId }),
           },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
-            update: vi.fn().mockResolvedValue(mockEvent),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           booking: {
             create: vi.fn().mockResolvedValue(mockBooking),
@@ -108,7 +110,7 @@ describe('BookingsService', () => {
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           user: {
-            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+            findUnique: vi.fn().mockResolvedValue({ id: userId }),
           },
           event: {
             findUnique: vi.fn().mockResolvedValue(null),
@@ -146,22 +148,50 @@ describe('BookingsService', () => {
       ).rejects.toThrow(BusinessException);
     });
 
-    it('should throw BusinessException when admin tries to book more than 2 tickets', async () => {
+    it('should allow an admin to book more than 2 tickets', async () => {
+      const mockEvent = {
+        id: eventId,
+        name: 'Test Concert',
+        ticketPrice: 50.0,
+        seatsAvailable: 100,
+        dateTime: new Date(Date.now() + 86400000),
+      };
+
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           user: {
-            findUnique: vi.fn().mockResolvedValue({ role: 'ADMIN' }),
+            findUnique: vi.fn().mockResolvedValue({ id: userId, role: 'ADMIN' }),
+          },
+          event: {
+            findUnique: vi.fn().mockResolvedValue(mockEvent),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          },
+          booking: {
+            create: vi.fn().mockResolvedValue({
+              id: 'booking-admin',
+              userId,
+              eventId,
+              tickets: 3,
+              totalPrice: 150,
+              status: 'CONFIRMED',
+              event: mockEvent,
+            }),
           },
         };
         return callback(tx);
       });
 
+      const result = await service.create(eventId, userId, { tickets: 3 });
+
+      expect(result.tickets).toBe(3);
+    });
+
+    it('should reject a non-whole ticket count', async () => {
       await expect(
-        service.create(eventId, userId, { tickets: 3 }),
-      ).rejects.toThrow(BusinessException);
-      await expect(
-        service.create(eventId, userId, { tickets: 3 }),
-      ).rejects.toThrow('Admin users can only book a maximum of 2 tickets per event');
+        service.create(eventId, userId, { tickets: 1.5 }),
+      ).rejects.toThrow('Ticket count must be a whole number of at least 1');
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('should throw BusinessException when not enough seats available', async () => {
@@ -175,10 +205,39 @@ describe('BookingsService', () => {
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           user: {
-            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+            findUnique: vi.fn().mockResolvedValue({ id: userId }),
           },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
+          },
+        };
+        return callback(tx);
+      });
+
+      await expect(
+        service.create(eventId, userId, createBookingDto),
+      ).rejects.toThrow(BusinessException);
+    });
+
+    it('should reject the booking when the conditional seat update loses a race', async () => {
+      const mockEvent = {
+        id: eventId,
+        dateTime: new Date(Date.now() + 86400000),
+        seatsAvailable: 5,
+        ticketPrice: 50.0,
+      };
+
+      prisma.$transaction = vi.fn(async (callback) => {
+        const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ id: userId }),
+          },
+          event: {
+            findUnique: vi.fn().mockResolvedValue(mockEvent),
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
+          booking: {
+            create: vi.fn(),
           },
         };
         return callback(tx);
@@ -203,11 +262,11 @@ describe('BookingsService', () => {
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           user: {
-            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+            findUnique: vi.fn().mockResolvedValue({ id: userId }),
           },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
-            update: vi.fn(),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           booking: {
             create: vi.fn((args) => {
@@ -234,16 +293,16 @@ describe('BookingsService', () => {
         dateTime: new Date(Date.now() + 86400000),
       };
 
-      const updateMock = vi.fn();
+      const updateMock = vi.fn().mockResolvedValue({ count: 1 });
 
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           user: {
-            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+            findUnique: vi.fn().mockResolvedValue({ id: userId }),
           },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
-            update: updateMock,
+            updateMany: updateMock,
           },
           booking: {
             create: vi.fn().mockResolvedValue({
@@ -259,7 +318,10 @@ describe('BookingsService', () => {
       await service.create(eventId, userId, { tickets: 2 });
 
       expect(updateMock).toHaveBeenCalledWith({
-        where: { id: eventId },
+        where: {
+          id: eventId,
+          seatsAvailable: { gte: 2 },
+        },
         data: {
           seatsAvailable: {
             decrement: 2,
@@ -362,8 +424,11 @@ describe('BookingsService', () => {
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           booking: {
-            findUnique: vi.fn().mockResolvedValue(mockBooking),
-            update: vi.fn().mockResolvedValue(cancelledBooking),
+            findUnique: vi
+              .fn()
+              .mockResolvedValueOnce(mockBooking)
+              .mockResolvedValueOnce(cancelledBooking),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           event: {
             update: vi.fn(),
@@ -482,12 +547,15 @@ describe('BookingsService', () => {
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
           booking: {
-            findUnique: vi.fn().mockResolvedValue(mockBooking),
-            update: vi.fn().mockResolvedValue({
-              ...mockBooking,
-              status: 'CANCELLED',
-              event: { name: 'Test', venue: 'Venue', dateTime: new Date() },
-            }),
+            findUnique: vi
+              .fn()
+              .mockResolvedValueOnce(mockBooking)
+              .mockResolvedValueOnce({
+                ...mockBooking,
+                status: 'CANCELLED',
+                event: { name: 'Test', venue: 'Venue', dateTime: new Date() },
+              }),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           },
           event: {
             update: updateEventMock,
@@ -506,6 +574,40 @@ describe('BookingsService', () => {
           },
         },
       });
+    });
+
+    it('should not restore seats twice when two cancels race', async () => {
+      const mockBooking = {
+        id: bookingId,
+        userId,
+        eventId: 'event-123',
+        tickets: 3,
+        status: 'CONFIRMED',
+        event: {
+          id: 'event-123',
+          dateTime: new Date(Date.now() + 86400000),
+        },
+      };
+
+      const updateEventMock = vi.fn();
+
+      prisma.$transaction = vi.fn(async (callback) => {
+        const tx = {
+          booking: {
+            findUnique: vi.fn().mockResolvedValue(mockBooking),
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
+          event: {
+            update: updateEventMock,
+          },
+        };
+        return callback(tx);
+      });
+
+      await expect(service.cancel(bookingId, userId)).rejects.toThrow(
+        'Booking is already cancelled',
+      );
+      expect(updateEventMock).not.toHaveBeenCalled();
     });
   });
 });

@@ -363,6 +363,49 @@ describe('EventsService', () => {
       expect(result.name).toBe('Updated Event Name');
     });
 
+    it('should reject an update that reuses another event code', async () => {
+      prisma.event.findUnique = vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: 'event-123',
+          eventCode: 'EVT001',
+        })
+        .mockResolvedValueOnce({
+          id: 'event-999',
+          eventCode: 'EVT002',
+        });
+
+      await expect(
+        service.update('event-123', { eventCode: 'EVT002' }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(prisma.event.update).not.toHaveBeenCalled();
+    });
+
+    it('should allow changing the event code when it is unique', async () => {
+      prisma.event.findUnique = vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: 'event-123',
+          eventCode: 'EVT001',
+        })
+        .mockResolvedValueOnce(null);
+      prisma.event.update = vi.fn().mockResolvedValue({
+        id: 'event-123',
+        eventCode: 'EVT003',
+      });
+
+      const result = await service.update('event-123', {
+        eventCode: 'EVT003',
+      });
+
+      expect(result.eventCode).toBe('EVT003');
+      expect(prisma.event.update).toHaveBeenCalledWith({
+        where: { id: 'event-123' },
+        data: { eventCode: 'EVT003' },
+      });
+    });
+
     it('should throw ResourceNotFoundException when event not found', async () => {
       prisma.event.findUnique = vi.fn().mockResolvedValue(null);
 

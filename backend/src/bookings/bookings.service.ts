@@ -20,26 +20,25 @@ export class BookingsService {
   async create(eventId: string, userId: string, createBookingDto: CreateBookingDto) {
     const { tickets } = createBookingDto;
 
+    // Defensive validation for callers that bypass the DTO (services, tests,
+    // future internal endpoints).
+    if (!Number.isInteger(tickets) || tickets < 1) {
+      throw new BusinessException(
+        'Ticket count must be a whole number of at least 1',
+      );
+    }
+
     // Use a transaction for atomic operations and to prevent race conditions
     return this.prisma.$transaction(async (tx) => {
-      // Get user to check role
       const user = await tx.user.findUnique({
         where: { id: userId },
-        select: { role: true },
+        select: { id: true },
       });
 
       if (!user) {
         throw new ResourceNotFoundException('User', userId);
       }
 
-      // Business rule: Admin can only book maximum 2 tickets per event
-      if (user.role === 'ADMIN' && tickets > 2) {
-        throw new BusinessException(
-          'Admin users can only book a maximum of 2 tickets per event',
-        );
-      }
-
-      // Get event with lock to prevent concurrent modifications
       const event = await tx.event.findUnique({
         where: { id: eventId },
       });
@@ -63,37 +62,47 @@ export class BookingsService {
       // Calculate total price
       const totalPrice = Number(event.ticketPrice) * tickets;
 
-      // Create booking and update seats atomically
-      const [booking] = await Promise.all([
-        tx.booking.create({
-          data: {
-            userId,
-            eventId,
-            tickets,
-            totalPrice,
-            status: 'CONFIRMED',
+      // Conditional decrement: the database only applies the update when
+      // enough seats are still available. Two concurrent requests can never
+      // take seats below zero, even though both read the event above.
+      const seatUpdate = await tx.event.updateMany({
+        where: {
+          id: eventId,
+          seatsAvailable: { gte: tickets },
+        },
+        data: {
+          seatsAvailable: {
+            decrement: tickets,
           },
-          include: {
-            event: {
-              select: {
-                id: true,
-                name: true,
-                venue: true,
-                dateTime: true,
-                ticketPrice: true,
-              },
+        },
+      });
+
+      if (seatUpdate.count !== 1) {
+        throw new BusinessException(
+          `Only ${event.seatsAvailable} seats available. Cannot book ${tickets} tickets.`,
+        );
+      }
+
+      const booking = await tx.booking.create({
+        data: {
+          userId,
+          eventId,
+          tickets,
+          totalPrice,
+          status: 'CONFIRMED',
+        },
+        include: {
+          event: {
+            select: {
+              id: true,
+              name: true,
+              venue: true,
+              dateTime: true,
+              ticketPrice: true,
             },
           },
-        }),
-        tx.event.update({
-          where: { id: eventId },
-          data: {
-            seatsAvailable: {
-              decrement: tickets,
-            },
-          },
-        }),
-      ]);
+        },
+      });
 
       // Generate QR code for the booking
       const qrCode = await this.qrCodeService.generateBookingQRCode({
@@ -199,32 +208,48 @@ export class BookingsService {
         );
       }
 
-      // Cancel booking and restore seats atomically
-      const [cancelledBooking] = await Promise.all([
-        tx.booking.update({
-          where: { id: bookingId },
-          data: {
-            status: 'CANCELLED',
+      // Conditional status change: only the request that flips CONFIRMED to
+      // CANCELLED restores seats. A second concurrent cancel matches no row
+      // and cannot restore the same seats twice.
+      const cancelUpdate = await tx.booking.updateMany({
+        where: {
+          id: bookingId,
+          status: 'CONFIRMED',
+        },
+        data: {
+          status: 'CANCELLED',
+        },
+      });
+
+      if (cancelUpdate.count !== 1) {
+        throw new BusinessException('Booking is already cancelled');
+      }
+
+      await tx.event.update({
+        where: { id: booking.eventId },
+        data: {
+          seatsAvailable: {
+            increment: booking.tickets,
           },
-          include: {
-            event: {
-              select: {
-                name: true,
-                venue: true,
-                dateTime: true,
-              },
+        },
+      });
+
+      const cancelledBooking = await tx.booking.findUnique({
+        where: { id: bookingId },
+        include: {
+          event: {
+            select: {
+              name: true,
+              venue: true,
+              dateTime: true,
             },
           },
-        }),
-        tx.event.update({
-          where: { id: booking.eventId },
-          data: {
-            seatsAvailable: {
-              increment: booking.tickets,
-            },
-          },
-        }),
-      ]);
+        },
+      });
+
+      if (!cancelledBooking) {
+        throw new ResourceNotFoundException('Booking', bookingId);
+      }
 
       // Send cancellation email (mock)
       await this.emailService.sendCancellationConfirmation(
