@@ -108,7 +108,7 @@ This document captures the complete AI-assisted development process for building
 
 **Database Setup:**
 - Connected to Supabase PostgreSQL instance
-- Database URL: `postgresql://postgres:deep1SUPABASE@db.odgkyfokbozorgwerxxm.supabase.co:5432/postgres`
+- Database URL: `postgresql://postgres:[REDACTED]@db.[project-ref].supabase.co:5432/postgres` (redacted)
 
 **Issue Encountered:** SSL error - "self-signed certificate in chain"
 

@@ -4,9 +4,54 @@ This guide covers deploying the Event Ticket Booking System to production.
 
 ## Architecture
 
-- **Backend**: Railway (NestJS + PostgreSQL)
+- **Backend**: Render (NestJS + PostgreSQL)
 - **Frontend**: Vercel (React + Vite)
-- **Database**: Supabase PostgreSQL
+- **Database**: Supabase PostgreSQL (via Supavisor pooler)
+
+---
+
+## Current Production Setup (Render + Vercel)
+
+| Service | URL |
+| --- | --- |
+| Frontend | https://event-booking-system-beta-peach.vercel.app |
+| Backend | https://event-booking-system-yno4.onrender.com/api |
+| Health check | https://event-booking-system-yno4.onrender.com/api/health |
+
+### Render backend environment variables
+
+Set these in **Render → your service → Environment**:
+
+```env
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-1-<region>.pooler.supabase.com:6543/postgres
+JWT_SECRET=<long-random-production-secret>
+JWT_EXPIRATION=7d
+NODE_ENV=production
+CORS_ORIGIN=https://event-booking-system-beta-peach.vercel.app
+```
+
+> **Do not use the direct Supabase host** (`db.<project-ref>.supabase.co`).
+> Supabase direct connections are **IPv6-only**; Render has no outbound IPv6 and
+> every query fails with `ENETUNREACH ...:5432`. Use the **Connection pooling**
+> URI from Supabase (host `aws-*.pooler.supabase.com`, port `6543`).
+
+Render build/start commands:
+
+- **Build**: `npm install && npx prisma generate && npm run build`
+- **Start**: `npm run start:prod`
+- **Health check path**: `/api/health`
+
+### Vercel frontend environment variables
+
+Set in **Vercel → Project → Settings → Environment Variables** (Production,
+Preview and Development):
+
+```env
+VITE_API_URL=https://event-booking-system-yno4.onrender.com/api
+```
+
+`frontend/vercel.json` contains the SPA rewrite so deep links such as
+`/events/<id>`, `/my-bookings` and `/analytics` keep working after a refresh.
 
 ---
 
@@ -115,10 +160,12 @@ If migrations fail:
    postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres?sslmode=require
    ```
 
-3. **Connection Pooling** (for production)
-   - Use Supabase's connection pooler
+3. **Connection Pooling** (required for Render/production)
+   - Use Supabase's **Connection pooling** URI
+   - Replace the host `db.<ref>.supabase.co` with `aws-1-<region>.pooler.supabase.com`
+   - Replace the user `postgres` with `postgres.<project-ref>`
    - Replace port `5432` with `6543`
-   - Add `?pgbouncer=true` parameter
+   - `ENETUNREACH 2406:...:5432` means the direct IPv6 host was used
 
 4. **Alternative: Run migrations locally**
    ```bash

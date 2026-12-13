@@ -14,28 +14,32 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly logger = new Logger(PrismaService.name);
+  private readonly databaseUrl = process.env.DATABASE_URL ?? '';
 
   constructor() {
-    // Parse connection string to check if it's a remote database
-    const isRemoteDb = process.env.DATABASE_URL?.includes('supabase.co') || 
-                       process.env.DATABASE_URL?.includes('amazonaws.com') ||
-                       process.env.DATABASE_URL?.includes('railway.app');
+    const databaseUrl = process.env.DATABASE_URL ?? '';
 
-    // Create PostgreSQL connection pool with SSL configuration for remote databases
-    const poolConfig: any = {
-      connectionString: process.env.DATABASE_URL,
+    // Managed/production Postgres providers require TLS. Supabase's pooler
+    // lives on *.pooler.supabase.com, so match both .co and .com hostnames.
+    const requiresSsl =
+      /[?&]sslmode=(require|verify-ca|verify-full)/i.test(databaseUrl) ||
+      /supabase\.(co|com)|neon\.tech|amazonaws\.com|railway\.app|render\.com/i.test(
+        databaseUrl,
+      );
+
+    const poolConfig: pg.PoolConfig = {
+      connectionString: databaseUrl,
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 30_000,
     };
 
-    // Add SSL config for remote databases
-    if (isRemoteDb) {
+    if (requiresSsl) {
       poolConfig.ssl = {
-        rejectUnauthorized: false, // Accept self-signed certificates
+        rejectUnauthorized: false, // Accept Supabase's certificate chain
       };
     }
 
     const pool = new pg.Pool(poolConfig);
-
-    // Create Prisma adapter
     const adapter = new PrismaPg(pool);
 
     super({
@@ -49,6 +53,17 @@ export class PrismaService
   }
 
   async onModuleInit() {
+    // Supabase direct connections (db.<ref>.supabase.co) are IPv6-only.
+    // Most hosts, including Render, have no outbound IPv6 and fail with
+    // ENETUNREACH. The Supavisor pooler is reachable over IPv4.
+    if (/@db\.[a-z0-9]+\.supabase\.co[:/]/i.test(this.databaseUrl)) {
+      this.logger.warn(
+        'DATABASE_URL points at a direct Supabase host (IPv6-only). ' +
+          'Use the Supavisor pooler string instead, e.g. ' +
+          'postgresql://postgres.<project-ref>:<password>@aws-1-<region>.pooler.supabase.com:6543/postgres',
+      );
+    }
+
     await this.$connect();
     this.logger.log('Database connection established');
   }

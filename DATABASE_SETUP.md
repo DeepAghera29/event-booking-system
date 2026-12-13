@@ -7,7 +7,7 @@
 2. Click "New Project"
 3. Fill in:
    - **Name**: event-booking-system
-   - **Database Password**: deep1SUPABASE
+   - **Database Password**: choose a strong, unique password (never commit it)
    - **Region**: Choose closest to you
    - **Pricing Plan**: Free
 4. Click "Create new project" (takes 2-3 minutes)
@@ -16,18 +16,21 @@
 1. Once project is ready, go to **Project Settings** (gear icon)
 2. Click **Database** in left sidebar
 3. Scroll to **Connection string** section
-4. Select **URI** tab
-5. Copy the connection string (looks like: `postgresql://postgres:[YOUR-PASSWORD]@db.xxx.supabase.co:5432/postgres`)
-6. Replace `[YOUR-PASSWORD]` with your database password
+4. Select the **Connection pooling** tab (not "Direct connection")
+5. Copy the URI (looks like: `postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-1-<region>.pooler.supabase.com:6543/postgres`)
+
+> **Important:** the direct connection host (`db.<project-ref>.supabase.co`) is
+> IPv6-only. Render (and most CI/hosting providers) cannot reach IPv6, so it
+> fails with `ENETUNREACH`. Always use the pooler host for deployed backends.
 
 ### Step 3: Update Backend .env (1 min)
 ```bash
 cd backend
 ```
 
-Edit `.env` file and replace `DATABASE_URL` with your Supabase connection string:
+Edit `.env` file and replace `DATABASE_URL` with the pooler connection string:
 ```env
-DATABASE_URL="postgresql://postgres:your-password@db.xxx.supabase.co:5432/postgres"
+DATABASE_URL="postgresql://postgres.<project-ref>:your-password@aws-1-<region>.pooler.supabase.com:6543/postgres"
 ```
 
 ### Step 4: Run Migrations (5 min)

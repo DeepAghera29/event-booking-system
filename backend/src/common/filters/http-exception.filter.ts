@@ -28,11 +28,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ? exceptionResponse
           : exceptionResponse;
     } else if (exception instanceof Error) {
-      message = exception.message;
+      // Log the real cause but don't leak connection strings, stack traces or
+      // other internals to API clients in production.
       this.logger.error(
-        `Unhandled exception: ${exception.message}`,
+        `Unhandled exception on ${request.method} ${request.url}: ${exception.message}`,
         exception.stack,
       );
+
+      if (process.env.NODE_ENV !== 'production') {
+        message = exception.message;
+      }
     }
 
     const errorResponse = {
