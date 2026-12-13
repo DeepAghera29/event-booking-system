@@ -13,7 +13,7 @@ export default function Events() {
   const [searchTerm, setSearchTerm] = useState('');
   const [category, setCategory] = useState('');
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['events', page, searchTerm, category],
     queryFn: () => {
       if (searchTerm || category) {
@@ -26,6 +26,8 @@ export default function Events() {
       }
       return eventsAPI.getAll(page, 12);
     },
+    retry: 2,
+    retryDelay: 1000,
   });
 
   const handleSearch = (e: React.FormEvent) => {
@@ -36,14 +38,23 @@ export default function Events() {
   if (isLoading) return <Loading fullScreen />;
 
   if (isError) {
+    const isNetworkError = !error || (error as any)?.code === 'ERR_NETWORK' || (error as any)?.message?.includes('Network Error');
+    
     return (
       <Layout>
         <div className="max-w-7xl mx-auto px-4 py-12">
-          <EmptyState
-            title="Failed to load events"
-            description="Please try again later"
-            action={<Button onClick={() => window.location.reload()}>Retry</Button>}
-          />
+          <div className="bg-red-50 border border-red-200 rounded-xl p-8 text-center animate-fade-in">
+            <div className="text-6xl mb-4 animate-bounce">⚠️</div>
+            <h2 className="text-2xl font-bold text-red-900 mb-2">
+              {isNetworkError ? 'Cannot Connect to Server' : 'Failed to Load Events'}
+            </h2>
+            <p className="text-red-700 mb-6">
+              {isNetworkError 
+                ? 'Please make sure the backend server is running on http://localhost:3000'
+                : 'An error occurred while loading events. Please try again.'}
+            </p>
+            <Button onClick={() => refetch()}>Retry Connection</Button>
+          </div>
         </div>
       </Layout>
     );
@@ -54,31 +65,40 @@ export default function Events() {
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Hero Section */}
-        <div className="mb-12 text-center">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
+      {/* Animated Hero Section */}
+      <div className="relative bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 text-white py-20 mb-8 overflow-hidden">
+        <div className="absolute inset-0 bg-black opacity-20"></div>
+        <div className="absolute inset-0">
+          <div className="absolute top-0 -left-4 w-72 h-72 bg-purple-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob"></div>
+          <div className="absolute top-0 -right-4 w-72 h-72 bg-yellow-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-2000"></div>
+          <div className="absolute -bottom-8 left-20 w-72 h-72 bg-pink-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-4000"></div>
+        </div>
+        
+        <div className="max-w-7xl mx-auto px-4 relative z-10">
+          <h1 className="text-5xl md:text-6xl font-bold mb-4 animate-fade-in-up">
             Discover Amazing Events
           </h1>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-            Browse through our curated collection of concerts, conferences, sports events, and more.
+          <p className="text-xl md:text-2xl text-blue-100 animate-fade-in-up animation-delay-200">
+            Book tickets for concerts, conferences, sports & more
           </p>
         </div>
+      </div>
 
+      <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Search and Filters */}
-        <div className="mb-8 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <div className="mb-8 bg-white p-6 rounded-xl shadow-lg border border-gray-200 animate-fade-in-up animation-delay-300">
           <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-4">
             <div className="flex-1">
               <Input
                 type="text"
-                placeholder="Search events by name..."
+                placeholder="🔍 Search events by name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
             
             <select
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
               value={category}
               onChange={(e) => {
                 setCategory(e.target.value);
@@ -86,11 +106,11 @@ export default function Events() {
               }}
             >
               <option value="">All Categories</option>
-              <option value="CONCERT">Concert</option>
-              <option value="CONFERENCE">Conference</option>
-              <option value="SPORTS">Sports</option>
-              <option value="THEATRE">Theatre</option>
-              <option value="OTHER">Other</option>
+              <option value="CONCERT">🎵 Concert</option>
+              <option value="CONFERENCE">💼 Conference</option>
+              <option value="SPORTS">⚽ Sports</option>
+              <option value="THEATRE">🎭 Theatre</option>
+              <option value="OTHER">🎪 Other</option>
             </select>
 
             <Button type="submit">Search</Button>
@@ -114,21 +134,27 @@ export default function Events() {
         {/* Events Grid */}
         {events.length === 0 ? (
           <EmptyState
-            icon={<span className="text-6xl">🎭</span>}
+            icon={<span className="text-6xl animate-bounce">🎭</span>}
             title="No events found"
             description="Try adjusting your search or filters"
           />
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-              {events.map((event) => (
-                <EventCard key={event.id} event={event} />
+              {events.map((event, index) => (
+                <div
+                  key={event.id}
+                  className="animate-fade-in-up"
+                  style={{ animationDelay: `${index * 100}ms` }}
+                >
+                  <EventCard event={event} />
+                </div>
               ))}
             </div>
 
             {/* Pagination */}
             {meta && meta.totalPages > 1 && (
-              <div className="flex justify-center items-center gap-4">
+              <div className="flex justify-center items-center gap-4 animate-fade-in">
                 <Button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
@@ -137,7 +163,7 @@ export default function Events() {
                   ← Previous
                 </Button>
                 
-                <span className="text-gray-700">
+                <span className="text-gray-700 font-medium">
                   Page {page} of {meta.totalPages}
                 </span>
                 
@@ -153,6 +179,72 @@ export default function Events() {
           </>
         )}
       </div>
+
+      <style>{`
+        @keyframes fade-in-up {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+
+        @keyframes blob {
+          0% {
+            transform: translate(0px, 0px) scale(1);
+          }
+          33% {
+            transform: translate(30px, -50px) scale(1.1);
+          }
+          66% {
+            transform: translate(-20px, 20px) scale(0.9);
+          }
+          100% {
+            transform: translate(0px, 0px) scale(1);
+          }
+        }
+
+        .animate-fade-in-up {
+          animation: fade-in-up 0.6s ease-out forwards;
+          opacity: 0;
+        }
+
+        .animate-fade-in {
+          animation: fade-in 0.6s ease-out;
+        }
+
+        .animate-blob {
+          animation: blob 7s infinite;
+        }
+
+        .animation-delay-200 {
+          animation-delay: 200ms;
+        }
+
+        .animation-delay-300 {
+          animation-delay: 300ms;
+        }
+
+        .animation-delay-2000 {
+          animation-delay: 2s;
+        }
+
+        .animation-delay-4000 {
+          animation-delay: 4s;
+        }
+      `}</style>
     </Layout>
   );
 }

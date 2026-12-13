@@ -6,10 +6,14 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Loading from '../components/ui/Loading';
 import EmptyState from '../components/ui/EmptyState';
+import QRCodeModal from '../components/bookings/QRCodeModal';
 import { formatDateTime, formatCurrency, getStatusColor, isEventPast } from '../utils/formatters';
+import { useState } from 'react';
 
 export default function MyBookings() {
   const queryClient = useQueryClient();
+  const [selectedBooking, setSelectedBooking] = useState<any>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const { data: bookings, isLoading } = useQuery({
     queryKey: ['my-bookings'],
@@ -32,6 +36,16 @@ export default function MyBookings() {
     if (window.confirm(`Are you sure you want to cancel your booking for "${eventName}"?`)) {
       cancelMutation.mutate(bookingId);
     }
+  };
+
+  const handleOpenQRCode = (booking: any) => {
+    setSelectedBooking(booking);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setSelectedBooking(null);
   };
 
   if (isLoading) return <Loading fullScreen />;
@@ -72,8 +86,19 @@ export default function MyBookings() {
                     <div className="flex-1">
                       <div className="flex items-start gap-3 mb-3">
                         <div className="flex-1">
-                          <h3 className="text-xl font-semibold text-gray-900 mb-1">
+                          <h3
+                            onClick={() => booking.status === 'CONFIRMED' && handleOpenQRCode(booking)}
+                            className={`text-xl font-semibold text-gray-900 mb-1 ${
+                              booking.status === 'CONFIRMED' 
+                                ? 'cursor-pointer hover:text-blue-600 hover:underline' 
+                                : ''
+                            }`}
+                            title={booking.status === 'CONFIRMED' ? 'Click to view E-Ticket' : ''}
+                          >
                             {event.name}
+                            {booking.status === 'CONFIRMED' && (
+                              <span className="ml-2 text-sm text-blue-600">🎫</span>
+                            )}
                           </h3>
                           <div className="flex flex-wrap gap-2 mb-2">
                             <Badge className={getStatusColor(booking.status)}>
@@ -139,6 +164,15 @@ export default function MyBookings() {
               );
             })}
           </div>
+        )}
+
+        {/* QR Code Modal */}
+        {selectedBooking && (
+          <QRCodeModal
+            isOpen={isModalOpen}
+            onClose={handleCloseModal}
+            booking={selectedBooking}
+          />
         )}
       </div>
     </Layout>

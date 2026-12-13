@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { EmailService } from '../common/services/email.service.js';
+import { QRCodeService } from '../common/services/qrcode.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 import {
   BusinessException,
@@ -9,13 +11,34 @@ import {
 
 @Injectable()
 export class BookingsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private emailService: EmailService,
+    private qrCodeService: QRCodeService,
+  ) {}
 
   async create(eventId: string, userId: string, createBookingDto: CreateBookingDto) {
     const { tickets } = createBookingDto;
 
     // Use a transaction for atomic operations and to prevent race conditions
     return this.prisma.$transaction(async (tx) => {
+      // Get user to check role
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      });
+
+      if (!user) {
+        throw new ResourceNotFoundException('User', userId);
+      }
+
+      // Business rule: Admin can only book maximum 2 tickets per event
+      if (user.role === 'ADMIN' && tickets > 2) {
+        throw new BusinessException(
+          'Admin users can only book a maximum of 2 tickets per event',
+        );
+      }
+
       // Get event with lock to prevent concurrent modifications
       const event = await tx.event.findUnique({
         where: { id: eventId },
@@ -53,6 +76,7 @@ export class BookingsService {
           include: {
             event: {
               select: {
+                id: true,
                 name: true,
                 venue: true,
                 dateTime: true,
@@ -71,7 +95,34 @@ export class BookingsService {
         }),
       ]);
 
-      return booking;
+      // Generate QR code for the booking
+      const qrCode = await this.qrCodeService.generateBookingQRCode({
+        bookingId: booking.id,
+        eventId: booking.event.id || eventId,
+        eventName: booking.event.name,
+        userId: userId,
+        tickets: booking.tickets,
+        timestamp: new Date().toISOString(),
+      });
+
+      // Send confirmation email (mock)
+      await this.emailService.sendBookingConfirmation({
+        to: userId, // In production, get user email from user table
+        userName: 'User', // In production, get from user table
+        eventName: booking.event.name,
+        eventVenue: booking.event.venue,
+        eventDateTime: booking.event.dateTime,
+        tickets: booking.tickets,
+        totalPrice: Number(booking.totalPrice),
+        bookingId: booking.id,
+        qrCode,
+      });
+
+      // Return booking with QR code
+      return {
+        ...booking,
+        qrCode,
+      };
     });
   }
 
@@ -96,7 +147,25 @@ export class BookingsService {
       },
     });
 
-    return bookings;
+    // Generate QR codes for confirmed bookings
+    const bookingsWithQR = await Promise.all(
+      bookings.map(async (booking) => {
+        if (booking.status === 'CONFIRMED' && booking.event) {
+          const qrCode = await this.qrCodeService.generateBookingQRCode({
+            bookingId: booking.id,
+            eventId: booking.event.id,
+            eventName: booking.event.name,
+            userId: booking.userId,
+            tickets: booking.tickets,
+            timestamp: booking.bookedAt.toISOString(),
+          });
+          return { ...booking, qrCode };
+        }
+        return booking;
+      }),
+    );
+
+    return bookingsWithQR;
   }
 
   async cancel(bookingId: string, userId: string) {
@@ -156,6 +225,14 @@ export class BookingsService {
           },
         }),
       ]);
+
+      // Send cancellation email (mock)
+      await this.emailService.sendCancellationConfirmation(
+        userId, // In production, get user email
+        'User', // In production, get user name
+        cancelledBooking.event.name,
+        bookingId,
+      );
 
       return cancelledBooking;
     });

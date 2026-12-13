@@ -7,6 +7,8 @@ import Events from './pages/Events';
 import EventDetail from './pages/EventDetail';
 import MyBookings from './pages/MyBookings';
 import Admin from './pages/Admin';
+import Analytics from './pages/Analytics';
+import Recommendations from './pages/Recommendations';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,6 +35,24 @@ function App() {
             element={
               <ProtectedRoute>
                 <MyBookings />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/recommendations"
+            element={
+              <ProtectedRoute>
+                <Recommendations />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute adminOnly>
+                <Analytics />
               </ProtectedRoute>
             }
           />

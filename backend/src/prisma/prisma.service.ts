@@ -5,6 +5,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import pg from 'pg';
 
 @Injectable()
 export class PrismaService
@@ -14,7 +16,30 @@ export class PrismaService
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
+    // Parse connection string to check if it's a remote database
+    const isRemoteDb = process.env.DATABASE_URL?.includes('supabase.co') || 
+                       process.env.DATABASE_URL?.includes('amazonaws.com') ||
+                       process.env.DATABASE_URL?.includes('railway.app');
+
+    // Create PostgreSQL connection pool with SSL configuration for remote databases
+    const poolConfig: any = {
+      connectionString: process.env.DATABASE_URL,
+    };
+
+    // Add SSL config for remote databases
+    if (isRemoteDb) {
+      poolConfig.ssl = {
+        rejectUnauthorized: false, // Accept self-signed certificates
+      };
+    }
+
+    const pool = new pg.Pool(poolConfig);
+
+    // Create Prisma adapter
+    const adapter = new PrismaPg(pool);
+
     super({
+      adapter,
       log: [
         { level: 'query', emit: 'event' },
         { level: 'error', emit: 'stdout' },

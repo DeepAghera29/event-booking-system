@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { EventsModule } from './events/events.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+import { CommonModule } from './common/common.module.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 
 @Module({
@@ -15,6 +16,7 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
       isGlobal: true,
       envFilePath: '.env',
     }),
+    CommonModule,
     PrismaModule,
     AuthModule,
     EventsModule,

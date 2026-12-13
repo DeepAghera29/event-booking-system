@@ -269,4 +269,209 @@ export class EventsService {
 
     return updatedEvent;
   }
+
+  async getAnalytics() {
+    // Get total bookings
+    const totalBookings = await this.prisma.booking.count({
+      where: {
+        status: 'CONFIRMED',
+      },
+    });
+
+    // Get total revenue
+    const bookings = await this.prisma.booking.findMany({
+      where: {
+        status: 'CONFIRMED',
+      },
+      select: {
+        totalPrice: true,
+      },
+    });
+    const totalRevenue = bookings.reduce((sum, b) => sum + Number(b.totalPrice), 0);
+
+    // Get popular events (top 5 by booking count)
+    const popularEvents = await this.prisma.event.findMany({
+      select: {
+        id: true,
+        name: true,
+        venue: true,
+        category: true,
+        dateTime: true,
+        ticketPrice: true,
+        _count: {
+          select: {
+            bookings: {
+              where: {
+                status: 'CONFIRMED',
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        bookings: {
+          _count: 'desc',
+        },
+      },
+      take: 5,
+    });
+
+    // Get bookings by category
+    const bookingsByCategory = await this.prisma.booking.groupBy({
+      by: ['eventId'],
+      where: {
+        status: 'CONFIRMED',
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    const eventIds = bookingsByCategory.map(b => b.eventId);
+    const events = await this.prisma.event.findMany({
+      where: {
+        id: {
+          in: eventIds,
+        },
+      },
+      select: {
+        id: true,
+        category: true,
+      },
+    });
+
+    const categoryMap = new Map(events.map(e => [e.id, e.category]));
+    const categoryStats: Record<string, number> = {};
+    
+    bookingsByCategory.forEach(booking => {
+      const category = categoryMap.get(booking.eventId);
+      if (category) {
+        categoryStats[category] = (categoryStats[category] || 0) + booking._count._all;
+      }
+    });
+
+    // Get recent bookings trend (last 7 days)
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+    const recentBookings = await this.prisma.booking.findMany({
+      where: {
+        status: 'CONFIRMED',
+        bookedAt: {
+          gte: sevenDaysAgo,
+        },
+      },
+      select: {
+        bookedAt: true,
+      },
+      orderBy: {
+        bookedAt: 'asc',
+      },
+    });
+
+    // Group by date
+    const bookingsByDate: Record<string, number> = {};
+    recentBookings.forEach(booking => {
+      const date = booking.bookedAt.toISOString().split('T')[0];
+      bookingsByDate[date] = (bookingsByDate[date] || 0) + 1;
+    });
+
+    return {
+      totalBookings,
+      totalRevenue,
+      popularEvents: popularEvents.map(event => ({
+        ...event,
+        bookingCount: event._count.bookings,
+        _count: undefined,
+      })),
+      bookingsByCategory: Object.entries(categoryStats).map(([category, count]) => ({
+        category,
+        count,
+      })),
+      bookingsTrend: Object.entries(bookingsByDate).map(([date, count]) => ({
+        date,
+        count,
+      })),
+    };
+  }
+
+  async getRecommendations(userId: string) {
+    // Get user's booking history
+    const userBookings = await this.prisma.booking.findMany({
+      where: {
+        userId,
+        status: 'CONFIRMED',
+      },
+      include: {
+        event: {
+          select: {
+            category: true,
+          },
+        },
+      },
+    });
+
+    if (userBookings.length === 0) {
+      // No booking history, return popular upcoming events
+      const popularEvents = await this.prisma.event.findMany({
+        where: {
+          dateTime: {
+            gte: new Date(),
+          },
+        },
+        orderBy: {
+          bookings: {
+            _count: 'desc',
+          },
+        },
+        take: 5,
+      });
+      return { recommendations: popularEvents, reason: 'Popular events' };
+    }
+
+    // Find most booked category by user
+    const categoryCount: Record<string, number> = {};
+    userBookings.forEach(booking => {
+      const category = booking.event.category;
+      categoryCount[category] = (categoryCount[category] || 0) + 1;
+    });
+
+    const favoriteCategory = Object.entries(categoryCount).sort((a, b) => b[1] - a[1])[0][0];
+
+    // Get upcoming events in favorite category
+    const recommendations = await this.prisma.event.findMany({
+      where: {
+        category: favoriteCategory as any, // Cast from string to EventCategory
+        dateTime: {
+          gte: new Date(),
+        },
+        // Exclude events user already booked
+        NOT: {
+          bookings: {
+            some: {
+              userId,
+              status: 'CONFIRMED',
+            },
+          },
+        },
+      },
+      orderBy: [
+        {
+          bookings: {
+            _count: 'desc',
+          },
+        },
+        {
+          dateTime: 'asc',
+        },
+      ],
+      take: 5,
+    });
+
+    return {
+      recommendations,
+      reason: `Based on your interest in ${favoriteCategory}`,
+      favoriteCategory,
+    };
+  }
 }

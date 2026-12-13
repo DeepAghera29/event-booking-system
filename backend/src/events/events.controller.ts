@@ -50,6 +50,17 @@ export class EventsController {
     return this.eventsService.search(searchDto);
   }
 
+  @Get('analytics')
+  @Roles(UserRole.ADMIN)
+  getAnalytics() {
+    return this.eventsService.getAnalytics();
+  }
+
+  @Get('recommendations')
+  getRecommendations(@CurrentUser() user: CurrentUserData) {
+    return this.eventsService.getRecommendations(user.userId);
+  }
+
   @Get(':id')
   @Public()
   findOne(@Param('id') id: string) {

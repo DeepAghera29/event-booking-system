@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BookingsService } from './bookings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { EmailService } from '../common/services/email.service.js';
+import { QRCodeService } from '../common/services/qrcode.service.js';
 import {
   BusinessException,
   ResourceNotFoundException,
@@ -10,6 +12,8 @@ import {
 describe('BookingsService', () => {
   let service: BookingsService;
   let prisma: PrismaService;
+  let emailService: EmailService;
+  let qrCodeService: QRCodeService;
 
   beforeEach(() => {
     prisma = {
@@ -26,7 +30,16 @@ describe('BookingsService', () => {
       },
     } as any;
 
-    service = new BookingsService(prisma);
+    emailService = {
+      sendBookingConfirmation: vi.fn().mockResolvedValue(undefined),
+      sendCancellationConfirmation: vi.fn().mockResolvedValue(undefined),
+    } as any;
+
+    qrCodeService = {
+      generateBookingQRCode: vi.fn().mockResolvedValue('data:image/png;base64,mock-qr-code'),
+    } as any;
+
+    service = new BookingsService(prisma, emailService, qrCodeService);
   });
 
   describe('create', () => {
@@ -51,6 +64,7 @@ describe('BookingsService', () => {
         totalPrice: 100.0,
         status: 'CONFIRMED',
         event: {
+          id: eventId,
           name: mockEvent.name,
           venue: 'Test Venue',
           dateTime: mockEvent.dateTime,
@@ -60,6 +74,9 @@ describe('BookingsService', () => {
 
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+          },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
             update: vi.fn().mockResolvedValue(mockEvent),
@@ -73,14 +90,26 @@ describe('BookingsService', () => {
 
       const result = await service.create(eventId, userId, createBookingDto);
 
-      expect(result).toEqual(mockBooking);
+      expect(result.qrCode).toBe('data:image/png;base64,mock-qr-code');
       expect(result.tickets).toBe(2);
       expect(result.totalPrice).toBe(100.0);
+      expect(qrCodeService.generateBookingQRCode).toHaveBeenCalledWith({
+        bookingId: 'booking-789',
+        eventId: eventId,
+        eventName: 'Test Concert',
+        userId: userId,
+        tickets: 2,
+        timestamp: expect.any(String),
+      });
+      expect(emailService.sendBookingConfirmation).toHaveBeenCalled();
     });
 
     it('should throw ResourceNotFoundException when event does not exist', async () => {
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+          },
           event: {
             findUnique: vi.fn().mockResolvedValue(null),
           },
@@ -102,6 +131,9 @@ describe('BookingsService', () => {
 
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+          },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
           },
@@ -114,6 +146,24 @@ describe('BookingsService', () => {
       ).rejects.toThrow(BusinessException);
     });
 
+    it('should throw BusinessException when admin tries to book more than 2 tickets', async () => {
+      prisma.$transaction = vi.fn(async (callback) => {
+        const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ role: 'ADMIN' }),
+          },
+        };
+        return callback(tx);
+      });
+
+      await expect(
+        service.create(eventId, userId, { tickets: 3 }),
+      ).rejects.toThrow(BusinessException);
+      await expect(
+        service.create(eventId, userId, { tickets: 3 }),
+      ).rejects.toThrow('Admin users can only book a maximum of 2 tickets per event');
+    });
+
     it('should throw BusinessException when not enough seats available', async () => {
       const mockEvent = {
         id: eventId,
@@ -124,6 +174,9 @@ describe('BookingsService', () => {
 
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+          },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
           },
@@ -149,6 +202,9 @@ describe('BookingsService', () => {
 
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+          },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
             update: vi.fn(),
@@ -182,6 +238,9 @@ describe('BookingsService', () => {
 
       prisma.$transaction = vi.fn(async (callback) => {
         const tx = {
+          user: {
+            findUnique: vi.fn().mockResolvedValue({ role: 'USER' }),
+          },
           event: {
             findUnique: vi.fn().mockResolvedValue(mockEvent),
             update: updateMock,

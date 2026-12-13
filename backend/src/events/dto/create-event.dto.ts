@@ -7,6 +7,8 @@ import {
   IsPositive,
   Min,
   MaxLength,
+  IsOptional,
+  IsUrl,
 } from 'class-validator';
 import { EventCategory } from '@prisma/client';
 
@@ -20,6 +22,16 @@ export class CreateEventDto {
   @IsNotEmpty({ message: 'Event name is required' })
   @MaxLength(200, { message: 'Event name must not exceed 200 characters' })
   name: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000, { message: 'Description must not exceed 1000 characters' })
+  description?: string;
+
+  @IsString()
+  @IsOptional()
+  @IsUrl({}, { message: 'Invalid image URL' })
+  imageUrl?: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Venue is required' })

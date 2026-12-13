@@ -44,6 +44,8 @@ model Event {
   id              String        @id @default(uuid())
   eventCode       String        @unique
   name            String
+  description     String        @default("")
+  imageUrl        String        @default("")
   venue           String
   category        EventCategory
   dateTime        DateTime

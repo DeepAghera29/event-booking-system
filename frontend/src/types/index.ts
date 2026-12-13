@@ -10,6 +10,8 @@ export interface Event {
   id: string;
   eventCode: string;
   name: string;
+  description?: string;
+  imageUrl?: string;
   venue: string;
   category: 'CONCERT' | 'CONFERENCE' | 'SPORTS' | 'THEATRE' | 'OTHER';
   dateTime: string;
@@ -28,6 +30,7 @@ export interface Booking {
   status: 'CONFIRMED' | 'CANCELLED';
   bookedAt: string;
   event?: Event;
+  qrCode?: string; // Base64 encoded QR code image
 }
 
 export interface AuthResponse {
