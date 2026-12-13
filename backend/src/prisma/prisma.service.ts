@@ -8,24 +8,47 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 
+/**
+ * Supabase's copy-paste URI ends in `?sslmode=require`. node-postgres maps
+ * that to `verify-full`, which wins over the explicit `ssl` option and fails
+ * with "self-signed certificate in certificate chain". Drop it and let the
+ * pool configure TLS explicitly instead.
+ */
+function normalizeDatabaseUrl(rawUrl: string): string {
+  if (!rawUrl) {
+    return rawUrl;
+  }
+
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('uselibpqcompat');
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+function requiresSsl(rawUrl: string): boolean {
+  return (
+    /[?&]sslmode=(require|verify-ca|verify-full)/i.test(rawUrl) ||
+    /supabase\.(co|com)|neon\.tech|amazonaws\.com|railway\.app|render\.com/i.test(
+      rawUrl,
+    )
+  );
+}
+
 @Injectable()
 export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly logger = new Logger(PrismaService.name);
-  private readonly databaseUrl = process.env.DATABASE_URL ?? '';
+  private readonly databaseUrl: string;
 
   constructor() {
-    const databaseUrl = process.env.DATABASE_URL ?? '';
-
-    // Managed/production Postgres providers require TLS. Supabase's pooler
-    // lives on *.pooler.supabase.com, so match both .co and .com hostnames.
-    const requiresSsl =
-      /[?&]sslmode=(require|verify-ca|verify-full)/i.test(databaseUrl) ||
-      /supabase\.(co|com)|neon\.tech|amazonaws\.com|railway\.app|render\.com/i.test(
-        databaseUrl,
-      );
+    const rawUrl = process.env.DATABASE_URL ?? '';
+    const databaseUrl = normalizeDatabaseUrl(rawUrl);
 
     const poolConfig: pg.PoolConfig = {
       connectionString: databaseUrl,
@@ -33,7 +56,7 @@ export class PrismaService
       idleTimeoutMillis: 30_000,
     };
 
-    if (requiresSsl) {
+    if (requiresSsl(rawUrl)) {
       poolConfig.ssl = {
         rejectUnauthorized: false, // Accept Supabase's certificate chain
       };
@@ -50,6 +73,8 @@ export class PrismaService
         { level: 'warn', emit: 'stdout' },
       ],
     });
+
+    this.databaseUrl = databaseUrl;
   }
 
   async onModuleInit() {
