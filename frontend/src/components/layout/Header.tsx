@@ -17,7 +17,9 @@ export default function Header() {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2 z-50" onClick={closeMobileMenu}>
-            <span className="text-2xl">🎟️</span>
+            <svg className="w-8 h-8 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M2 6a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14 10h2v2h-2v-2zM8 14a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1zM16 14a1 1 0 011-1h2a1 1 0 110 2h-2a1 1 0 01-1-1z" />
+            </svg>
             <span className="text-xl font-bold text-gray-900">EventBooker</span>
           </Link>
 
@@ -108,7 +110,7 @@ export default function Header() {
             className="text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-all font-medium px-4 py-3 rounded-lg"
             onClick={closeMobileMenu}
           >
-            🏠 Events
+            Events
           </Link>
 
           {isAuthenticated ? (
@@ -118,7 +120,7 @@ export default function Header() {
                 className="text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-all font-medium px-4 py-3 rounded-lg"
                 onClick={closeMobileMenu}
               >
-                🎫 My Bookings
+                My Bookings
               </Link>
               
               <Link
@@ -126,7 +128,7 @@ export default function Header() {
                 className="text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-all font-medium px-4 py-3 rounded-lg"
                 onClick={closeMobileMenu}
               >
-                ⭐ Recommendations
+                Recommendations
               </Link>
               
               {isAdmin && (
@@ -136,14 +138,14 @@ export default function Header() {
                     className="text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-all font-medium px-4 py-3 rounded-lg"
                     onClick={closeMobileMenu}
                   >
-                    📊 Analytics
+                    Analytics
                   </Link>
                   <Link
                     to="/admin"
                     className="text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-all font-medium px-4 py-3 rounded-lg"
                     onClick={closeMobileMenu}
                   >
-                    👨‍💼 Admin Panel
+                    Admin Panel
                   </Link>
                 </>
               )}
@@ -161,7 +163,7 @@ export default function Header() {
                   }}
                   className="w-full text-left text-red-600 hover:bg-red-50 transition-all font-medium px-4 py-3 rounded-lg"
                 >
-                  🚪 Logout
+                  Logout
                 </button>
               </div>
             </>
@@ -173,7 +175,7 @@ export default function Header() {
                 className="block"
               >
                 <Button variant="ghost" className="w-full">
-                  🔑 Login
+                  Login
                 </Button>
               </Link>
               <Link
@@ -182,7 +184,7 @@ export default function Header() {
                 className="block"
               >
                 <Button className="w-full">
-                  ✨ Register
+                  Register
                 </Button>
               </Link>
             </div>

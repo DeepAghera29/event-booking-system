@@ -1,11 +1,11 @@
-# 🎟️ Event Ticket Booking System
+# Event Ticket Booking System
 
 A full-stack event booking platform for the Incubyte TDD kata. Users can discover
 events, book a whole number of tickets, view QR-coded bookings, cancel before the
 event starts, and receive personalised recommendations. Admins can create, edit,
 and delete events, and add seats.
 
-## 🌐 Live Deployment
+## Live Deployment
 
 | Service | URL |
 | --- | --- |
@@ -24,7 +24,7 @@ inactivity. The database is hosted on Supabase.
 4. Open **My Bookings** to see the booking and its QR code, then cancel it.
 5. Sign in as an admin to open **Admin Panel** and **Analytics**.
 
-## 📸 Screenshots
+## Screenshots
 
 ### Browse and filter events
 
@@ -46,7 +46,7 @@ inactivity. The database is hosted on Supabase.
 
 ![Analytics](docs/screenshots/analytics.png)
 
-## ✨ Features
+## Features
 
 ### Core
 
@@ -72,7 +72,7 @@ inactivity. The database is hosted on Supabase.
 - Responsive layout, mobile navigation, and accessible form labels.
 - Mock email confirmations for bookings and cancellations.
 
-## 🏗️ Architecture
+## Architecture
 
 ```text
 backend/                 NestJS + Prisma + PostgreSQL
@@ -96,7 +96,7 @@ services hold business rules, DTOs validate input, and Prisma owns persistence.
 The frontend uses TanStack Query for server state and a small Zustand store for
 the authenticated session.
 
-## 🧰 Tech Stack
+## Tech Stack
 
 **Backend:** NestJS 12, TypeScript, Prisma 7, PostgreSQL, Passport JWT, bcrypt,
 class-validator, Vitest, QRCode.
@@ -104,7 +104,7 @@ class-validator, Vitest, QRCode.
 **Frontend:** React 19, TypeScript, Vite, React Router 7, TanStack Query 5,
 Tailwind CSS 3, Zustand, React Hook Form + Zod, Recharts, Framer Motion.
 
-## 🚀 Local Development
+## Local Development
 
 ### Prerequisites
 
@@ -172,7 +172,7 @@ VITE_API_URL="http://localhost:3000/api"
 > (`aws-1-<region>.pooler.supabase.com:6543`). The direct `db.<ref>.supabase.co`
 > host is IPv6-only and cannot be reached from Render.
 
-## 🧪 Tests
+## Tests
 
 ```bash
 cd backend
@@ -194,7 +194,7 @@ E2E_ALLOW_DB_WRITES=true npm run test:e2e
 It refuses to run without that variable and only cleans up its own test users,
 events, and bookings.
 
-## 📚 API Reference
+## API Reference
 
 Base URL: `/api`. Protected routes require `Authorization: Bearer <token>`.
 
@@ -251,7 +251,7 @@ curl -X PUT https://event-booking-system-yno4.onrender.com/api/events/<event-id>
 
 OpenAPI/Swagger is not bundled; the tables above are the endpoint reference.
 
-## 📏 Business Rules
+## Business Rules
 
 - Event codes are unique. Creating or updating to an existing code returns
   `409 Conflict` with the conflicting code in the message.
@@ -266,7 +266,7 @@ OpenAPI/Swagger is not bundled; the tables above are the endpoint reference.
 - Admins cannot delete an event that still has confirmed bookings.
 - Admin users can book tickets like any other user; there is no special ticket cap.
 
-## 🔒 Concurrency and Data Integrity
+## Concurrency and Data Integrity
 
 Booking uses a database transaction plus a **conditional decrement**:
 
@@ -286,7 +286,7 @@ Cancellation uses the same idea: `updateMany` changes the status from `CONFIRMED
 to `CANCELLED` only once, and only the successful request restores seats. A
 double-cancel race cannot inflate the seat count.
 
-## 🗄️ Database Schema
+## Database Schema
 
 ```prisma
 enum UserRole { USER ADMIN }
@@ -346,7 +346,7 @@ model Booking {
 }
 ```
 
-## 🔐 Security
+## Security
 
 - Passwords are hashed with bcrypt; hashes are never returned by the API.
 - JWTs are verified by a Passport strategy and a global auth guard.
@@ -356,7 +356,7 @@ model Booking {
 - CORS is restricted to local development and this project's Vercel domains.
 - Credentials in the raw AI transcript under `prompts/` are redacted.
 
-## ☁️ Deployment
+## Deployment
 
 **Backend (Render):** build `npm install && npx prisma generate && npm run build`,
 start `npm run start:prod`, with `DATABASE_URL` (Supabase pooler), `JWT_SECRET`,
@@ -365,7 +365,7 @@ start `npm run start:prod`, with `DATABASE_URL` (Supabase pooler), `JWT_SECRET`,
 **Frontend (Vercel):** build `npm run build`, output `dist`, with
 `VITE_API_URL=https://event-booking-system-yno4.onrender.com/api`.
 
-## 🤖 My AI Usage
+## My AI Usage
 
 ### Tools
 
@@ -437,7 +437,7 @@ evidence.
 verification, and the final decision. The transcript is included so reviewers can
 see both the useful output and the corrections.
 
-## ⚠️ Known Limitations
+## Known Limitations
 
 - Email confirmations are mocked; no SMTP/provider is configured.
 - No payment gateway; booking confirms immediately.
@@ -446,7 +446,7 @@ see both the useful output and the corrections.
 - The frontend bundle is a single ~950 KB chunk; route-level code splitting is a
   sensible next step.
 
-## 🛣️ Future Enhancements
+## Future Enhancements
 
 - Real email delivery and calendar invites.
 - Payments and refunds.
@@ -456,11 +456,11 @@ see both the useful output and the corrections.
 - CI pipeline running lint, unit tests, and the gated E2E suite.
 - Frontend component tests with Vitest and Testing Library.
 
-## 📝 License
+## License
 
 Created for the Incubyte assessment. See the repository owner for reuse terms.
 
-## 🙏 Acknowledgements
+## Acknowledgements
 
 NestJS, Prisma, React, Vite, Tailwind CSS, TanStack Query, and the open-source
 community.
