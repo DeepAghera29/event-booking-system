@@ -91,27 +91,17 @@ const Analytics: React.FC = () => {
 
   return (
     <Layout>
-      {/* Animated Hero Section */}
-      <div className="relative bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white py-16 mb-8 overflow-hidden">
-        <div className="absolute inset-0 bg-black opacity-20"></div>
-        <div className="absolute inset-0">
-          <div className="absolute top-0 -left-4 w-72 h-72 bg-blue-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob"></div>
-          <div className="absolute top-0 -right-4 w-72 h-72 bg-purple-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-2000"></div>
-          <div className="absolute -bottom-8 left-20 w-72 h-72 bg-pink-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-4000"></div>
-        </div>
-        
+      {/* Professional Hero Section */}
+      <div className="relative bg-gradient-to-r from-gray-50 via-blue-50 to-gray-50 border-b border-gray-200 py-16 mb-8">
         <div className="max-w-7xl mx-auto px-4 relative z-10">
-          <div className="flex items-center justify-center mb-4 animate-fade-in-up">
-            <svg className="h-12 w-12 text-yellow-300 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold animate-fade-in-up">
+          <div className="text-center">
+            <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4">
               Analytics Dashboard
             </h1>
+            <p className="text-lg sm:text-xl text-gray-700 max-w-3xl mx-auto">
+              Comprehensive overview of booking statistics and trends
+            </p>
           </div>
-          <p className="text-center text-lg sm:text-xl md:text-2xl text-purple-100 animate-fade-in-up animation-delay-200">
-            Comprehensive overview of booking statistics and trends
-          </p>
         </div>
       </div>
 

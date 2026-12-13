@@ -153,39 +153,26 @@ const Recommendations: React.FC = () => {
 
   return (
     <Layout>
-      {/* Hero Section with Gradient */}
-      <div className="relative bg-gradient-to-r from-purple-600 via-pink-600 to-red-600 text-white py-16 overflow-hidden">
-        <div className="absolute inset-0 bg-black opacity-20"></div>
-        <div className="absolute inset-0">
-          <div className="absolute top-0 left-1/4 w-96 h-96 bg-yellow-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob"></div>
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-pink-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
-          <div className="absolute bottom-0 left-1/2 w-96 h-96 bg-purple-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000"></div>
-        </div>
-        
+      {/* Hero Section with Professional Light Background */}
+      <div className="relative bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 border-b border-gray-200 py-16">
         <div className="max-w-7xl mx-auto px-4 relative z-10">
-          <div className="flex items-center justify-center mb-4 animate-fade-in-up">
-            <svg className="h-12 w-12 text-yellow-300 mr-3" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-            </svg>
-            <h1 className="text-5xl md:text-6xl font-bold animate-fade-in-up">
+          <div className="text-center">
+            <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
               Recommended for You
             </h1>
-          </div>
-          
-          <p className="text-center text-xl md:text-2xl text-purple-100 animate-fade-in-up animation-delay-200">
-            {data.reason}
-          </p>
+            
+            <p className="text-lg md:text-xl text-gray-700 max-w-3xl mx-auto">
+              {data.reason}
+            </p>
 
-          {data.favoriteCategory && (
-            <div className="mt-6 flex justify-center animate-fade-in-up animation-delay-300">
-              <div className="bg-white/20 backdrop-blur-lg border border-white/30 rounded-full px-6 py-3 inline-flex items-center">
-                <svg className="h-6 w-6 text-yellow-300 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                <span className="text-white font-semibold">Your favorite: {data.favoriteCategory}</span>
+            {data.favoriteCategory && (
+              <div className="mt-6 flex justify-center">
+                <div className="bg-white border border-gray-300 rounded-full px-6 py-2.5 inline-flex items-center shadow-sm">
+                  <span className="text-gray-900 font-medium">Your favorite category: <span className="font-semibold text-blue-600">{data.favoriteCategory}</span></span>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
