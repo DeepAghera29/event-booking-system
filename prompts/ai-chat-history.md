@@ -3,7 +3,7 @@
 **Project:** Incubyte Assessment - Event Ticket Booking System  
 **Timeline:** December 11-13, 2026  
 **AI Assistant:** Kiro (AI-powered development environment)  
-**Developer:** Deepa
+**Developer:** Deep Aghera
 
 ---
 
@@ -1037,7 +1037,7 @@ Frontend builds successfully.
 ### Backend Environment Variables
 
 ```env
-DATABASE_URL="postgresql://postgres:deep1SUPABASE@db.odgkyfokbozorgwerxxm.supabase.co:5432/postgres?sslmode=require"
+DATABASE_URL="postgresql://postgres:[password]@db.odgkyfokbozorgwerxxm.supabase.co:5432/postgres?sslmode=require"
 JWT_SECRET="your-secret-key-here"
 PORT=3000
 NODE_ENV=development
